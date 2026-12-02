@@ -13,21 +13,20 @@
 
 * {
   box-sizing: border-box;
-  user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
   margin: 0;
   padding: 10px;
-  height: 100vh;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   gap: 10px;
   background: radial-gradient(circle at 50% 0%, #222938 0%, #0b0d12 100%);
   color: var(--text);
   font-family: system-ui, -apple-system, sans-serif;
-  overflow: hidden;
+  user-select: none;
 }
 
 .hidden {
@@ -45,7 +44,7 @@ body {
   font-size: 12.5px;
   box-shadow: 0 5px 0 var(--key-bottom), 0 8px 14px rgba(0, 0, 0, 0.55);
   transform: translateY(0);
-  transition: transform 0.07s ease, box-shadow 0.07s ease;
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
   cursor: pointer;
 }
 
@@ -151,11 +150,45 @@ body {
   outline: 1.5px dashed #ffd54f;
 }
 
+/* Phone Native Keyboard Live Box */
+.live-type-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(0, 216, 255, 0.35);
+  box-shadow: 0 5px 0 #0b0e14;
+}
+
+.type-input {
+  flex: 1;
+  min-width: 0;
+  background: #10141c;
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 14px;
+  outline: none;
+  user-select: text;
+}
+.type-input:focus {
+  border-color: var(--cyan);
+}
+
+.key-mini {
+  padding: 8px 10px;
+  font-size: 12px;
+  box-shadow: 0 3px 0 var(--key-bottom);
+}
+
 .pad-area {
   flex: 1;
   display: flex;
   gap: 9px;
-  min-height: 140px;
+  min-height: 160px;
 }
 
 .trackpad {
@@ -205,34 +238,6 @@ body {
 .vertical-text {
   writing-mode: vertical-rl;
   letter-spacing: 2px;
-}
-
-.keyboard-drawer {
-  display: none;
-  flex-direction: column;
-  gap: 6px;
-  background: var(--surface);
-  padding: 8px;
-  border-radius: 14px;
-  box-shadow: 0 5px 0 #0b0e14;
-}
-.keyboard-drawer.open {
-  display: flex;
-}
-.kb-row {
-  display: flex;
-  gap: 4px;
-  justify-content: center;
-}
-.key-btn {
-  flex: 1;
-  padding: 8px 2px;
-  font-size: 12px;
-  border-radius: 8px;
-  box-shadow: 0 3px 0 var(--key-bottom);
-}
-.key-space {
-  flex: 3.5;
 }
 
 .mouse-bar {
@@ -287,6 +292,10 @@ body {
   background: linear-gradient(160deg, #1ae0ff 0%, #009ec2 100%);
   color: #041318;
   box-shadow: 0 5px 0 var(--cyan-dark);
+}
+
+.tab-panel.hidden {
+  display: none;
 }
 
 .control-item {
