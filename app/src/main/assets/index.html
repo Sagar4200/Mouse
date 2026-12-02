@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>3D Bluetooth HID Controller</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Top Navigation & Status -->
+  <header class="topbar">
+    <div class="status-pill" onclick="openSettings('bt')">
+      <span class="led" id="btLed"></span>
+      <span id="btLabel">Tap to Connect BT</span>
+    </div>
+    <div class="top-btns">
+      <button class="btn-3d" id="kbToggleBtn" onclick="toggleKeyboard()">⌨️ Keys</button>
+      <button class="btn-3d" id="editBtn" onclick="toggleEditMode()">🎛️ Adjust</button>
+      <button class="btn-3d btn-cyan" onclick="openSettings('general')">⚙️</button>
+    </div>
+  </header>
+
+  <!-- Live Update Notification Banner (Appears when GitHub has a newer build) -->
+  <div class="update-banner hidden" id="updateBanner">
+    <div>
+      <div class="update-title" id="updateTitle">New Update Available</div>
+      <div class="update-sub" id="updateNotes">Ready to download from GitHub</div>
+    </div>
+    <button class="btn-3d btn-cyan" id="installUpdateBtn" onclick="triggerInstallUpdate()">⬇ Update</button>
+  </div>
+
+  <!-- Customizable 3D Button Deck -->
+  <section class="control-deck" id="controlDeck">
+    <button class="btn-3d deck-btn" data-id="prev" style="left:8px; top:10px;" onclick="cmdMedia('PREV')">⏮ Prev</button>
+    <button class="btn-3d btn-cyan deck-btn" data-id="play" style="left:96px; top:10px;" onclick="cmdMedia('PLAY_PAUSE')">⏯ Play</button>
+    <button class="btn-3d deck-btn" data-id="next" style="left:192px; top:10px;" onclick="cmdMedia('NEXT')">Next ⏭</button>
+    <button class="btn-3d deck-btn" data-id="mute" style="left:280px; top:10px;" onclick="cmdMedia('MUTE')">🔇</button>
+
+    <button class="btn-3d deck-btn" data-id="voldn" style="left:8px; top:66px;" onclick="cmdMedia('VOL_DOWN')">🔉 Vol-</button>
+    <button class="btn-3d deck-btn" data-id="volup" style="left:96px; top:66px;" onclick="cmdMedia('VOL_UP')">🔊 Vol+</button>
+    <button class="btn-3d deck-btn" data-id="alttab" style="left:184px; top:66px;" onclick="cmdKey(4, 43)">Alt+Tab</button>
+    <button class="btn-3d deck-btn" data-id="esc" style="left:274px; top:66px;" onclick="cmdKey(0, 41)">Esc</button>
+  </section>
+
+  <!-- 3D Trackpad + Dedicated Right Scroll Strip -->
+  <main class="pad-area">
+    <div class="trackpad" id="trackpad">
+      <div class="pad-watermark">3D TRACKPAD</div>
+      <div class="pad-hint">1-Finger Move • Tap Click • Right Bar Scroll</div>
+    </div>
+    <div class="scroll-strip" id="scrollStrip">
+      <span>▲</span>
+      <span class="vertical-text">SCROLL</span>
+      <span>▼</span>
+    </div>
+  </main>
+
+  <!-- Toggleable 3D Mini Keyboard Drawer -->
+  <section class="keyboard-drawer" id="keyboardDrawer">
+    <div class="kb-row" id="kbRow1"></div>
+    <div class="kb-row" id="kbRow2"></div>
+    <div class="kb-row" id="kbRow3"></div>
+    <div class="kb-row">
+      <button class="btn-3d key-btn" onclick="cmdKey(0, 80)">◀</button>
+      <button class="btn-3d key-btn" onclick="cmdKey(0, 82)">▲</button>
+      <button class="btn-3d key-btn key-space" onclick="cmdKey(0, 44)">SPACE</button>
+      <button class="btn-3d key-btn" onclick="cmdKey(0, 81)">▼</button>
+      <button class="btn-3d key-btn" onclick="cmdKey(0, 79)">▶</button>
+      <button class="btn-3d btn-cyan key-btn" onclick="cmdKey(0, 40)">⏎</button>
+    </div>
+  </section>
+
+  <!-- Physical 3D Mouse Click Buttons -->
+  <footer class="mouse-bar">
+    <button class="btn-3d click-btn" onpointerdown="cmdClick(1, true)" onpointerup="cmdClick(1, false)">Left Click</button>
+    <button class="btn-3d click-btn mid-btn" onpointerdown="cmdClick(4, true)" onpointerup="cmdClick(4, false)">Mid</button>
+    <button class="btn-3d click-btn" onpointerdown="cmdClick(2, true)" onpointerup="cmdClick(2, false)">Right Click</button>
+  </footer>
+
+  <!-- Settings & Bluetooth Connection Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="tab-group">
+          <button class="btn-3d tab-btn active" id="tabGeneral" onclick="switchTab('general')">Controls</button>
+          <button class="btn-3d tab-btn" id="tabBt" onclick="switchTab('bt')">Bluetooth</button>
+        </div>
+        <button class="btn-3d" onclick="closeSettings()">✕</button>
+      </div>
+
+      <!-- Tab 1: Speed, 3D UI & GitHub Live Update -->
+      <div class="tab-panel" id="panelGeneral">
+        <div class="control-item">
+          <label><span>Side Scroll Speed</span><strong id="lblScrollSpeed">1.2x</strong></label>
+          <input type="range" id="rngScrollSpeed" min="0.4" max="3.5" step="0.1" value="1.2" oninput="saveSettings()">
+        </div>
+
+        <div class="control-item">
+          <label><span>Cursor Pointer Speed</span><strong id="lblCursorSpeed">1.3x</strong></label>
+          <input type="range" id="rngCursorSpeed" min="0.5" max="3.5" step="0.1" value="1.3" oninput="saveSettings()">
+        </div>
+
+        <div class="control-item">
+          <label><span>3D Button Scale</span><strong id="lblBtnScale">100%</strong></label>
+          <input type="range" id="rngBtnScale" min="0.75" max="1.30" step="0.05" value="1.0" oninput="saveSettings()">
+        </div>
+
+        <div class="switch-row">
+          <span>Natural Scroll Direction</span>
+          <input type="checkbox" id="chkNaturalScroll" checked onchange="saveSettings()">
+        </div>
+
+        <div class="update-box">
+          <button class="btn-3d btn-cyan" style="width:100%;" onclick="manualCheckUpdate()">🔄 Check GitHub Live Update</button>
+          <div class="update-msg" id="updateMsg">Auto-checks on every launch</div>
+        </div>
+
+        <button class="btn-3d" style="width:100%; margin-top:8px;" onclick="resetAllLayout()">Reset Button Positions</button>
+      </div>
+
+      <!-- Tab 2: Dedicated Bluetooth Connection Manager -->
+      <div class="tab-panel hidden" id="panelBt">
+        <div class="bt-actions-grid">
+          <button class="btn-3d btn-cyan" onclick="btDiscoverable()">📡 Make Discoverable</button>
+          <button class="btn-3d" onclick="btSystemSettings()">🔗 Pair New Device</button>
+          <button class="btn-3d" onclick="refreshPairedDevices()">🔄 Refresh List</button>
+          <button class="btn-3d btn-danger" onclick="btDisconnect()">⏏ Disconnect</button>
+        </div>
+
+        <div class="paired-title">Paired Devices (Tap to Connect):</div>
+        <div class="paired-list" id="pairedList">
+          <div class="empty-msg">Click Refresh List to load paired PC/TV/Phone...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
