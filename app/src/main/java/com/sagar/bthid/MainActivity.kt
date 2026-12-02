@@ -29,8 +29,8 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
-    private val GITHUB_OWNER = "YOUR_GITHUB_USERNAME"
-    private val GITHUB_REPO = "bluetooth-hid-3d-remote"
+   private val GITHUB_OWNER = "Sagar4200"
+    private val GITHUB_REPO = "Mouse"
 
     private lateinit var webView: WebView
     private var btAdapter: BluetoothAdapter? = null
