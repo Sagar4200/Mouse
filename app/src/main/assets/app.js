@@ -1,25 +1,43 @@
 let isEditMode = false;
 let pendingUpdateUrl = '';
+let keyboardBarOpen = false;
+let lastTypedValue = '';
 
-let state = JSON.parse(localStorage.getItem('bt_hid_state_v1')) || {
+let state = JSON.parse(localStorage.getItem('bt_hid_state_v2')) || {
   scrollSpeed: 1.2,
-  cursorSpeed: 1.3,
+  cursorSpeed: 1.4,
   btnScale: 1.0,
   naturalScroll: true,
   positions: {}
 };
 
-const HID_KEYS = {
-  Q:20, W:26, E:8, R:21, T:23, Y:28, U:24, I:12, O:18, P:19,
-  A:4, S:22, D:7, F:9, G:10, H:11, J:13, K:14, L:15,
-  Z:29, X:27, C:6, V:25, B:5, N:17, M:16, DEL:42
+// USB/BT HID Usage Table (Report ID 1)
+const CHAR_TO_HID = {
+  'a': [0, 4],  'b': [0, 5],  'c': [0, 6],  'd': [0, 7],  'e': [0, 8],  'f': [0, 9],
+  'g': [0, 10], 'h': [0, 11], 'i': [0, 12], 'j': [0, 13], 'k': [0, 14], 'l': [0, 15],
+  'm': [0, 16], 'n': [0, 17], 'o': [0, 18], 'p': [0, 19], 'q': [0, 20], 'r': [0, 21],
+  's': [0, 22], 't': [0, 23], 'u': [0, 24], 'v': [0, 25], 'w': [0, 26], 'x': [0, 27],
+  'y': [0, 28], 'z': [0, 29],
+  '1': [0, 30], '2': [0, 31], '3': [0, 32], '4': [0, 33], '5': [0, 34],
+  '6': [0, 35], '7': [0, 36], '8': [0, 37], '9': [0, 38], '0': [0, 39],
+  '\n': [0, 40], '\r': [0, 40], ' ': [0, 44],
+  '-': [0, 45], '=': [0, 46], '[': [0, 47], ']': [0, 48], '\\': [0, 49],
+  ';': [0, 51], "'": [0, 52], '`': [0, 53], ',': [0, 54], '.': [0, 55], '/': [0, 56],
+  'A': [2, 4],  'B': [2, 5],  'C': [2, 6],  'D': [2, 7],  'E': [2, 8],  'F': [2, 9],
+  'G': [2, 10], 'H': [2, 11], 'I': [2, 12], 'J': [2, 13], 'K': [2, 14], 'L': [2, 15],
+  'M': [2, 16], 'N': [2, 17], 'O': [2, 18], 'P': [2, 19], 'Q': [2, 20], 'R': [2, 21],
+  'S': [2, 22], 'T': [2, 23], 'U': [2, 24], 'V': [2, 25], 'W': [2, 26], 'X': [2, 27],
+  'Y': [2, 28], 'Z': [2, 29],
+  '!': [2, 30], '@': [2, 31], '#': [2, 32], '$': [2, 33], '%': [2, 34],
+  '^': [2, 35], '&': [2, 36], '*': [2, 37], '(': [2, 38], ')': [2, 39],
+  '_': [2, 45], '+': [2, 46], '{': [2, 47], '}': [2, 48], '|': [2, 49],
+  ':': [2, 51], '"': [2, 52], '~': [2, 53], '<': [2, 54], '>': [2, 55], '?': [2, 56]
 };
 
-function buzz(ms = 15) {
+function buzz(ms = 12) {
   if (navigator.vibrate) navigator.vibrate(ms);
 }
 
-// Decode Base64 payload sent by MainActivity
 window.onAndroidEventB64 = function(event, b64Payload) {
   let payload = '';
   try {
@@ -66,52 +84,115 @@ function triggerInstallUpdate() {
   if (window.AndroidBridge) AndroidBridge.installUpdate(pendingUpdateUrl);
 }
 
-// Bridge Wrappers
+// HID Action Wrappers
 function cmdMedia(code) {
   if (isEditMode) return;
-  buzz(18);
+  buzz(16);
   if (window.AndroidBridge) AndroidBridge.sendMedia(code);
 }
 
 function cmdKey(mod, keyCode) {
   if (isEditMode) return;
-  buzz(14);
+  buzz(12);
   if (window.AndroidBridge) AndroidBridge.sendKey(mod, keyCode);
 }
 
 function cmdClick(mask, isDown) {
-  buzz(14);
+  if (isEditMode) return;
+  buzz(12);
   if (window.AndroidBridge) AndroidBridge.sendClick(mask, isDown);
+}
+
+function releaseAllClicks() {
+  if (window.AndroidBridge) {
+    AndroidBridge.sendClick(1, false);
+    AndroidBridge.sendClick(2, false);
+    AndroidBridge.sendClick(4, false);
+  }
 }
 
 function cmdMouse(dx, dy, wheel) {
   if (window.AndroidBridge) {
-    AndroidBridge.sendMouse(Math.round(dx), Math.round(dy), Math.round(wheel));
+    AndroidBridge.sendMouse(dx, dy, wheel);
   }
 }
 
-function buildKeyboard() {
-  const rows = [
-    ['Q','W','E','R','T','Y','U','I','O','P'],
-    ['A','S','D','F','G','H','J','K','L'],
-    ['Z','X','C','V','B','N','M','DEL']
-  ];
-  rows.forEach((letters, idx) => {
-    const rowEl = document.getElementById('kbRow' + (idx + 1));
-    letters.forEach(ch => {
-      const btn = document.createElement('button');
-      btn.className = 'btn-3d key-btn';
-      btn.textContent = ch === 'DEL' ? '⌫' : ch;
-      btn.onclick = () => cmdKey(0, HID_KEYS[ch]);
-      rowEl.appendChild(btn);
-    });
+// Phone Native Keyboard Toggle & Live Typing Box
+function togglePhoneKeyboardBar() {
+  keyboardBarOpen = !keyboardBarOpen;
+  const box = document.getElementById('liveTypeBox');
+  const btn = document.getElementById('kbToggleBtn');
+  const input = document.getElementById('phoneTypeInput');
+
+  box.classList.toggle('hidden', !keyboardBarOpen);
+  btn.classList.toggle('btn-cyan', keyboardBarOpen);
+
+  if (keyboardBarOpen) {
+    input.focus();
+    if (window.AndroidBridge && AndroidBridge.showSystemKeyboard) {
+      AndroidBridge.showSystemKeyboard();
+    }
+  } else {
+    if (window.AndroidBridge && AndroidBridge.hideSystemKeyboard) {
+      AndroidBridge.hideSystemKeyboard();
+    }
+  }
+}
+
+function sendCharInstant(ch) {
+  const mapped = CHAR_TO_HID[ch];
+  if (mapped && window.AndroidBridge) {
+    AndroidBridge.sendKey(mapped[0], mapped[1]);
+  }
+}
+
+function sendSpecialKey(mod, code) {
+  buzz(12);
+  if (window.AndroidBridge) AndroidBridge.sendKey(mod, code);
+  const input = document.getElementById('phoneTypeInput');
+  if (code === 40) {
+    input.value = '';
+    lastTypedValue = '';
+  }
+}
+
+function clearLiveBox() {
+  const input = document.getElementById('phoneTypeInput');
+  input.value = '';
+  lastTypedValue = '';
+  input.focus();
+}
+
+function initLiveInputListener() {
+  const input = document.getElementById('phoneTypeInput');
+
+  input.addEventListener('input', () => {
+    const curr = input.value;
+    if (curr.length > lastTypedValue.length) {
+      const added = curr.slice(lastTypedValue.length);
+      for (const ch of added) {
+        sendCharInstant(ch);
+      }
+    } else if (curr.length < lastTypedValue.length) {
+      const removedCount = lastTypedValue.length - curr.length;
+      for (let i = 0; i < removedCount; i++) {
+        if (window.AndroidBridge) AndroidBridge.sendKey(0, 42); // Backspace
+      }
+    }
+    lastTypedValue = curr;
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      sendSpecialKey(0, 40);
+    } else if (e.key === 'Backspace' && input.value.length === 0) {
+      if (window.AndroidBridge) AndroidBridge.sendKey(0, 42);
+    }
   });
 }
 
-function toggleKeyboard() {
-  document.getElementById('keyboardDrawer').classList.toggle('open');
-}
-
+// Button Layout Drag-and-Drop Adjuster
 function toggleEditMode() {
   isEditMode = !isEditMode;
   const deck = document.getElementById('controlDeck');
@@ -155,62 +236,115 @@ function initDraggableDeck() {
   });
 }
 
+// Smooth Trackpad Cursor + Tap-to-Click (Sub-pixel Accumulation + rAF Flush)
 function initTrackpad() {
   const pad = document.getElementById('trackpad');
+  let activePointerId = null;
   let lx = 0, ly = 0, startT = 0, moved = false;
+  let accX = 0, accY = 0;
+  let rafScheduled = false;
+
+  function flushCursor() {
+    rafScheduled = false;
+    const stepX = Math.trunc(accX);
+    const stepY = Math.trunc(accY);
+    if (stepX !== 0 || stepY !== 0) {
+      accX -= stepX;
+      accY -= stepY;
+      cmdMouse(
+        Math.max(-127, Math.min(127, stepX)),
+        Math.max(-127, Math.min(127, stepY)),
+        0
+      );
+    }
+    if (activePointerId !== null && (Math.abs(accX) >= 1 || Math.abs(accY) >= 1)) {
+      rafScheduled = true;
+      requestAnimationFrame(flushCursor);
+    }
+  }
 
   pad.addEventListener('pointerdown', e => {
+    if (activePointerId !== null) return;
+    activePointerId = e.pointerId;
     pad.setPointerCapture(e.pointerId);
     lx = e.clientX;
     ly = e.clientY;
     startT = Date.now();
     moved = false;
+    accX = 0;
+    accY = 0;
   });
 
   pad.addEventListener('pointermove', e => {
-    if (!pad.hasPointerCapture(e.pointerId)) return;
-    const dx = e.clientX - lx;
-    const dy = e.clientY - ly;
-    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+    if (e.pointerId !== activePointerId) return;
+    const rawDx = e.clientX - lx;
+    const rawDy = e.clientY - ly;
     lx = e.clientX;
     ly = e.clientY;
-    cmdMouse(dx * state.cursorSpeed, dy * state.cursorSpeed, 0);
-  });
 
-  pad.addEventListener('pointerup', () => {
-    if (!moved && (Date.now() - startT) < 220) {
-      cmdClick(1, true);
-      setTimeout(() => cmdClick(1, false), 30);
+    if (Math.abs(rawDx) > 1.5 || Math.abs(rawDy) > 1.5) moved = true;
+
+    accX += rawDx * state.cursorSpeed;
+    accY += rawDy * state.cursorSpeed;
+
+    if (!rafScheduled) {
+      rafScheduled = true;
+      requestAnimationFrame(flushCursor);
     }
   });
+
+  function endTouch(e) {
+    if (e.pointerId !== activePointerId) return;
+    activePointerId = null;
+    flushCursor();
+    if (!moved && (Date.now() - startT) < 220) {
+      cmdClick(1, true);
+      setTimeout(() => cmdClick(1, false), 35);
+    }
+  }
+
+  pad.addEventListener('pointerup', endTouch);
+  pad.addEventListener('pointercancel', endTouch);
 }
 
+// Dedicated Side Scroll Strip
 function initScrollStrip() {
   const strip = document.getElementById('scrollStrip');
+  let activeId = null;
   let sy = 0, acc = 0;
 
   strip.addEventListener('pointerdown', e => {
+    if (activeId !== null) return;
+    activeId = e.pointerId;
     strip.setPointerCapture(e.pointerId);
     sy = e.clientY;
     acc = 0;
   });
 
   strip.addEventListener('pointermove', e => {
-    if (!strip.hasPointerCapture(e.pointerId)) return;
+    if (e.pointerId !== activeId) return;
     const dy = e.clientY - sy;
     sy = e.clientY;
     acc += dy * state.scrollSpeed;
 
-    if (Math.abs(acc) >= 20) {
+    if (Math.abs(acc) >= 18) {
       const dir = state.naturalScroll ? -1 : 1;
-      const step = Math.trunc((acc / 20)) * dir;
-      cmdMouse(0, 0, step);
-      buzz(8);
-      acc %= 20;
+      const step = Math.trunc(acc / 18) * dir;
+      acc %= 18;
+      cmdMouse(0, 0, Math.max(-127, Math.min(127, step)));
+      buzz(7);
     }
   });
+
+  function endScroll(e) {
+    if (e.pointerId === activeId) activeId = null;
+  }
+
+  strip.addEventListener('pointerup', endScroll);
+  strip.addEventListener('pointercancel', endScroll);
 }
 
+// Settings & Bluetooth Connection Manager
 function openSettings(tab = 'general') {
   document.getElementById('rngScrollSpeed').value = state.scrollSpeed;
   document.getElementById('rngCursorSpeed').value = state.cursorSpeed;
@@ -254,11 +388,11 @@ function saveSettings() {
 }
 
 function persistState() {
-  localStorage.setItem('bt_hid_state_v1', JSON.stringify(state));
+  localStorage.setItem('bt_hid_state_v2', JSON.stringify(state));
 }
 
 function resetAllLayout() {
-  localStorage.removeItem('bt_hid_state_v1');
+  localStorage.removeItem('bt_hid_state_v2');
   location.reload();
 }
 
@@ -297,7 +431,7 @@ function refreshPairedDevices() {
   }
 }
 
-buildKeyboard();
+initLiveInputListener();
 initDraggableDeck();
 initTrackpad();
 initScrollStrip();
